@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>2025년 황금연휴 가족 계획</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+    <!-- Chosen Palette: Warm Neutrals -->
+    <!-- Application Structure Plan: A dashboard-style layout featuring an interactive 9-day calendar grid and a dynamic detail pane. This structure was chosen to provide a clear overview of the entire holiday period while allowing the user to explore daily plans without being overwhelmed. The user clicks a day on the calendar, and the detail pane updates instantly. Category filters allow for a thematic exploration of the plan (e.g., viewing all 'Nature' days), enhancing user control and engagement. This is more intuitive and interactive than a static, linear document. -->
+    <!-- Visualization & Content Choices: 
+        1. Holiday Calendar: Goal=Organize/Inform. Method=HTML Grid with Tailwind CSS. Interaction=Click to update detail pane. Justification=Provides an intuitive, visual overview of the 9-day plan.
+        2. Daily Detail Pane: Goal=Inform. Method=Dynamic HTML content blocks. Interaction=Content is populated via JavaScript based on calendar selection. Justification=Delivers detailed information on-demand, keeping the main interface clean.
+        3. Activity Filters: Goal=Organize/Compare. Method=HTML buttons. Interaction=Click to highlight corresponding days on the calendar grid. Justification=Offers a simple way to customize the view and see all activities of a specific type.
+        4. Budget Chart: Goal=Compare/Inform. Method=Chart.js Donut Chart (Canvas). Interaction=Hover tooltips. Justification=Visually represents the estimated cost breakdown, making budget considerations easier to understand at a glance.
+    -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <style>
+        body {
+            font-family: 'Noto Sans KR', sans-serif;
+            background-color: #FDFBF8;
+            color: #4F4A45;
+        }
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 350px;
+            height: auto;
+            aspect-ratio: 1 / 1;
+            margin-left: auto;
+            margin-right: auto;
+        }
+        .active-day {
+            border-color: #E0A75E !important;
+            transform: scale(1.05);
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+        }
+        .highlight-day {
+            background-color: #FFF4E3;
+        }
+        .filter-btn.active {
+            background-color: #E0A75E;
+            color: white;
+        }
+    </style>
+</head>
+<body class="antialiased">
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8 max-w-7xl">
+        <header class="text-center mb-8">
+            <h1 class="text-3xl sm:text-4xl font-bold text-[#6D5D6E]">2025년 황금연휴를 위한 5인 가족 맞춤 계획</h1>
+            <p class="mt-2 text-lg text-gray-600">도봉구 거주 | 42세 성인 2, 14세, 12세, 3세 아이</p>
+        </header>
+
+        <div class="mb-8 p-4 bg-white/60 rounded-xl shadow-sm border border-gray-200">
+            <h2 class="text-xl font-semibold mb-3 text-center text-[#4F4A45]">어떤 활동을 찾아볼까요?</h2>
+            <div id="filters" class="flex flex-wrap justify-center gap-2 sm:gap-4">
+                <button data-filter="all" class="filter-btn active px-4 py-2 bg-white border border-gray-300 rounded-full text-sm sm:text-base font-medium hover:bg-gray-100 transition-all duration-300">전체 보기</button>
+                <button data-filter="nature" class="filter-btn px-4 py-2 bg-white border border-gray-300 rounded-full text-sm sm:text-base font-medium hover:bg-gray-100 transition-all duration-300">🌳 자연 & 공원</button>
+                <button data-filter="culture" class="filter-btn px-4 py-2 bg-white border border-gray-300 rounded-full text-sm sm:text-base font-medium hover:bg-gray-100 transition-all duration-300">🏛️ 문화 & 교육</button>
+                <button data-filter="play" class="filter-btn px-4 py-2 bg-white border border-gray-300 rounded-full text-sm sm:text-base font-medium hover:bg-gray-100 transition-all duration-300">🎲 재미 & 놀이</button>
+                <button data-filter="rest" class="filter-btn px-4 py-2 bg-white border border-gray-300 rounded-full text-sm sm:text-base font-medium hover:bg-gray-100 transition-all duration-300">🏠 휴식 & 집</button>
+            </div>
+        </div>
+        
+        <main class="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div class="lg:col-span-2">
+                <h2 class="text-2xl font-bold mb-4 text-[#4F4A45]">📅 연휴 계획 (10/4 ~ 10/12)</h2>
+                <div id="calendar" class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                </div>
+            </div>
+
+            <div id="detail-pane" class="lg:col-span-1 bg-white p-6 rounded-2xl shadow-lg border border-gray-200 h-fit sticky top-8">
+                <div id="placeholder" class="text-center text-gray-500">
+                    <p class="text-5xl mb-4">🗓️</p>
+                    <p class="font-semibold">달력에서 날짜를 선택해주세요.</p>
+                    <p class="text-sm">선택한 날짜의 추천 활동을 자세히 볼 수 있습니다.</p>
+                </div>
+                <div id="details" class="hidden">
+                    <h3 id="detail-title" class="text-2xl font-bold text-[#E0A75E] mb-1"></h3>
+                    <p id="detail-date" class="text-sm text-gray-500 mb-4 font-medium"></p>
+                    <p id="detail-description" class="text-gray-700 mb-6"></p>
+                    
+                    <div class="space-y-4">
+                        <div>
+                            <h4 class="font-semibold text-lg border-b-2 border-[#F7E6C4] pb-1 mb-2">🕒 추천 시간표</h4>
+                            <p id="detail-schedule" class="text-gray-600 whitespace-pre-wrap"></p>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-lg border-b-2 border-[#F7E6C4] pb-1 mb-2">👶 3살 막내를 위한 팁!</h4>
+                            <p id="detail-tips" class="text-gray-600"></p>
+                        </div>
+                        <div>
+                            <h4 class="font-semibold text-lg border-b-2 border-[#F7E6C4] pb-1 mb-2">💰 예상 비용</h4>
+                            <p id="detail-cost" class="text-gray-600"></p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <section class="mt-12 pt-8 border-t border-gray-200">
+             <h2 class="text-2xl font-bold mb-4 text-center text-[#4F4A45]">📊 활동별 예상 비용 분석</h2>
+             <p class="text-center text-gray-600 max-w-2xl mx-auto mb-8">각 활동 유형에 따른 예상 비용을 한눈에 확인하고 예산을 계획해보세요. '휴식 & 집' 활동은 비용이 거의 들지 않아 가장 경제적입니다.</p>
+            <div class="chart-container">
+                <canvas id="costChart"></canvas>
+            </div>
+        </section>
+
+    </div>
+
+    <script>
+        const planData = [
+            {
+                day: 1,
+                date: '2025-10-04',
+                dayOfWeek: '토',
+                title: '가벼운 시작, 동네 탐방',
+                icon: '🏞️',
+                category: 'nature',
+                description: '연휴 첫날은 무리하지 않고 가까운 곳에서 가을 정취를 느껴보세요. 서울 창포원은 붓꽃이 유명하지만 가을에도 산책하기 아주 좋습니다.',
+                schedule: '오전: 늦잠 후 여유로운 아침 식사\n오후: 서울 창포원 방문 및 산책\n저녁: 집 근처에서 외식 또는 배달',
+                tips: '유모차를 가져가면 편하게 산책할 수 있어요. 아이가 좋아하는 간식을 챙겨가면 더 즐거운 시간을 보낼 수 있습니다.',
+                cost: '약 30,000원 (식비)',
+                costValue: 30000
+            },
+            {
+                day: 2,
+                date: '2025-10-05',
+                dayOfWeek: '일',
+                title: '온가족이 즐거운 공원 나들이',
+                icon: '🐘',
+                category: 'play',
+                description: '동물원, 식물원, 놀이공원이 모두 있는 어린이대공원은 모든 연령대의 아이들이 만족할 수 있는 최고의 장소입니다.',
+                schedule: '오전: 일찍 출발하여 어린이대공원 도착\n점심: 공원 내 식당 또는 준비해온 도시락\n오후: 동물원 및 놀이기구 즐기기\n저녁: 귀가 후 휴식',
+                tips: '3살 아이는 동물 구경만으로도 충분히 즐거워해요. 낮잠 시간에 맞춰 유모차에서 쉴 수 있게 해주세요.',
+                cost: '약 80,000원 (입장료, 놀이기구, 식비)',
+                costValue: 80000
+            },
+            {
+                day: 3,
+                date: '2025-10-06',
+                dayOfWeek: '월',
+                title: '에너지 충전! 집에서 휴식',
+                icon: '🏠',
+                category: 'rest',
+                description: '주말 동안의 피로를 풀고 앞으로의 계획을 위해 에너지를 충전하는 날입니다. 집에서 편안하고 즐거운 시간을 보내세요.',
+                schedule: '오전: 아이들과 함께 브런치 만들기\n오후: 다 같이 보드게임 또는 영화 감상\n저녁: 특별한 저녁 식사 (배달음식 파티!)',
+                tips: '아이가 낮잠 자는 동안 부모님도 꼭 휴식을 취하세요. 청소년 아이들과는 좋아하는 영화나 게임에 대해 이야기 나누는 시간을 가지면 좋습니다.',
+                cost: '약 40,000원 (식비)',
+                costValue: 40000
+            },
+            {
+                day: 4,
+                date: '2025-10-07',
+                dayOfWeek: '화',
+                title: '역사 속으로, 고궁 산책',
+                icon: '🏛️',
+                category: 'culture',
+                description: '국립민속박물관에서 옛 생활 모습을 구경하고, 경복궁의 넓은 뜰을 거닐며 가을의 정취를 만끽하는 날입니다.',
+                schedule: '오전: 국립민속박물관 관람\n점심: 근처 맛집에서 식사\n오후: 경복궁 산책 및 사진 촬영\n저녁: 집으로 돌아와 휴식',
+                tips: '한복을 입으면 경복궁 입장이 무료예요. 아이에게는 넓은 궁궐이 신기한 놀이터가 될 수 있습니다. 너무 많이 걷지 않도록 안배해주세요.',
+                cost: '약 60,000원 (입장료, 식비)',
+                costValue: 60000
+            },
+            {
+                day: 5,
+                date: '2025-10-08',
+                dayOfWeek: '수',
+                title: '자연 미술관, 근교 드라이브',
+                icon: '🚗',
+                category: 'nature',
+                description: '도심을 벗어나 예술과 자연이 어우러진 포천 아트밸리로 떠나보세요. 독특한 풍경이 가족 모두에게 특별한 경험을 선사합니다.',
+                schedule: '오전: 포천으로 출발\n점심: 아트밸리 근처 식당\n오후: 아트밸리 관람 (모노레일 추천)\n저녁: 귀가',
+                tips: '모노레일을 타면 3살 아이도 힘들지 않게 정상까지 올라갈 수 있어요. 멋진 풍경을 배경으로 가족사진을 남기기 좋은 곳입니다.',
+                cost: '약 100,000원 (입장료, 모노레일, 유류비, 식비)',
+                costValue: 100000
+            },
+            {
+                day: 6,
+                date: '2025-10-09',
+                dayOfWeek: '목',
+                title: '쇼핑과 놀이를 한번에!',
+                icon: '🛍️',
+                category: 'play',
+                description: '한글날을 맞아 실내에서 편안하게 즐길 수 있는 복합 쇼핑몰로 갑니다. 어른들은 쇼핑을, 아이들은 각자 맞는 놀이를 즐길 수 있습니다.',
+                schedule: '오전: 스타필드 고양으로 이동\n점심: 쇼핑몰 내 푸드코트\n오후: 토이킹덤, 스포츠몬스터(청소년) 등 체험\n저녁: 쇼핑몰 내에서 저녁 해결 후 귀가',
+                tips: '유아 휴게실이 잘 되어 있어 기저귀 갈기나 수유가 편해요. 사람이 많을 수 있으니 아이를 잃어버리지 않도록 주의해야 합니다.',
+                cost: '약 150,000원 (체험시설 이용료, 식비, 쇼핑비 별도)',
+                costValue: 150000
+            },
+            {
+                day: 7,
+                date: '2025-10-10',
+                dayOfWeek: '금',
+                title: '신나는 과학 탐험',
+                icon: '🔬',
+                category: 'culture',
+                description: '청소년들의 지적 호기심을 채워주고, 어린 아이도 신기해할 만한 전시가 가득한 과천과학관으로 떠나는 날입니다.',
+                schedule: '오전: 과천과학관으로 출발\n점심: 과학관 내 식당 또는 도시락\n오후: 어린이탐구체험관, 기초과학관 등 관람\n저녁: 귀가',
+                tips: '어린이탐구체험관은 3살 아이의 눈높이에 맞는 놀이형 전시가 많아요. 예약이 필요한 체험은 미리 확인하고 가세요.',
+                cost: '약 70,000원 (입장료, 주차비, 식비)',
+                costValue: 70000
+            },
+            {
+                day: 8,
+                date: '2025-10-11',
+                dayOfWeek: '토',
+                title: '도심 속 오아시스, 서울숲',
+                icon: '🌳',
+                category: 'nature',
+                description: '연휴 마지막 주말, 서울숲에서 여유로운 시간을 보내세요. 자전거를 타거나, 사슴을 구경하거나, 그저 돗자리에 앉아 쉬기만 해도 좋습니다.',
+                schedule: '오전: 서울숲으로 이동, 자전거 대여\n점심: 돗자리를 펴고 배달음식 또는 도시락\n오후: 사슴 우리 구경, 놀이터에서 놀기\n저녁: 근처 성수동 카페거리에서 저녁',
+                tips: '비눗방울이나 작은 공을 챙겨가면 아이가 더 즐거워해요. 주말에는 사람이 많으니 대중교통 이용을 고려해보는 것도 좋습니다.',
+                cost: '약 70,000원 (자전거 대여, 식비)',
+                costValue: 70000
+            },
+            {
+                day: 9,
+                date: '2025-10-12',
+                dayOfWeek: '일',
+                title: '연휴 마무리 & 재충전',
+                icon: '☕',
+                category: 'rest',
+                description: '길었던 연휴를 마무리하며 다음 주를 준비하는 시간입니다. 가족과 함께 소소한 즐거움을 나누며 편안하게 보내세요.',
+                schedule: '오전: 동네 브런치 카페에서 외식\n오후: 집 정리 및 휴식, 연휴 사진 정리\n저녁: 다 함께 간단한 저녁 식사 준비',
+                tips: '연휴 동안 있었던 일 중 가장 즐거웠던 순간에 대해 이야기 나누며 추억을 공유하는 시간을 가지세요.',
+                cost: '약 50,000원 (브런치 비용)',
+                costValue: 50000
+            }
+        ];
+
+        document.addEventListener('DOMContentLoaded', () => {
+            const calendar = document.getElementById('calendar');
+            const placeholder = document.getElementById('placeholder');
+            const details = document.getElementById('details');
+            const detailTitle = document.getElementById('detail-title');
+            const detailDate = document.getElementById('detail-date');
+            const detailDescription = document.getElementById('detail-description');
+            const detailSchedule = document.getElementById('detail-schedule');
+            const detailTips = document.getElementById('detail-tips');
+            const detailCost = document.getElementById('detail-cost');
+            const filters = document.getElementById('filters');
+            
+            let activeDayElement = null;
+
+            planData.forEach(dayPlan => {
+                const dayElement = document.createElement('div');
+                dayElement.className = `day-card p-4 border-2 border-gray-200 rounded-lg cursor-pointer hover:shadow-md hover:border-amber-400 transition-all duration-300 bg-white`;
+                dayElement.dataset.day = dayPlan.day;
+                dayElement.dataset.category = dayPlan.category;
+
+                dayElement.innerHTML = `
+                    <div class="flex items-center mb-2">
+                        <span class="text-2xl mr-3">${dayPlan.icon}</span>
+                        <div>
+                            <p class="font-bold text-gray-800">${dayPlan.title}</p>
+                            <p class="text-xs text-gray-500">${dayPlan.date} (${dayPlan.dayOfWeek})</p>
+                        </div>
+                    </div>
+                `;
+                
+                dayElement.addEventListener('click', () => {
+                    if (activeDayElement) {
+                        activeDayElement.classList.remove('active-day');
+                    }
+                    dayElement.classList.add('active-day');
+                    activeDayElement = dayElement;
+                    
+                    placeholder.classList.add('hidden');
+                    details.classList.remove('hidden');
+
+                    detailTitle.textContent = `${dayPlan.icon} ${dayPlan.title}`;
+                    detailDate.textContent = `${dayPlan.date} (${dayPlan.dayOfWeek}요일)`;
+                    detailDescription.textContent = dayPlan.description;
+                    detailSchedule.textContent = dayPlan.schedule;
+                    detailTips.textContent = dayPlan.tips;
+                    detailCost.textContent = dayPlan.cost;
+                });
+                calendar.appendChild(dayElement);
+            });
+
+            filters.addEventListener('click', (e) => {
+                if(e.target.tagName === 'BUTTON') {
+                    const filter = e.target.dataset.filter;
+                    
+                    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
+                    e.target.classList.add('active');
+
+                    document.querySelectorAll('.day-card').forEach(card => {
+                        card.classList.remove('highlight-day');
+                        if(filter === 'all' || card.dataset.category === filter) {
+                            card.style.display = 'block';
+                            if (filter !== 'all') {
+                                card.classList.add('highlight-day');
+                            }
+                        } else {
+                            card.style.display = 'none';
+                        }
+                    });
+                }
+            });
+
+            const costData = planData.reduce((acc, curr) => {
+                const categoryName = {
+                    nature: '자연 & 공원',
+                    culture: '문화 & 교육',
+                    play: '재미 & 놀이',
+                    rest: '휴식 & 집'
+                }[curr.category];
+                
+                if(!acc[categoryName]) {
+                    acc[categoryName] = 0;
+                }
+                acc[categoryName] += curr.costValue;
+                return acc;
+            }, {});
+
+            const ctx = document.getElementById('costChart').getContext('2d');
+            new Chart(ctx, {
+                type: 'doughnut',
+                data: {
+                    labels: Object.keys(costData),
+                    datasets: [{
+                        label: '카테고리별 예상 비용',
+                        data: Object.values(costData),
+                        backgroundColor: [
+                            '#82A284',
+                            '#BFA2DB',
+                            '#F3B0C3',
+                            '#FFE9AE'
+                        ],
+                        borderColor: '#FDFBF8',
+                        borderWidth: 4
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: {
+                            position: 'top',
+                        },
+                        tooltip: {
+                            callbacks: {
+                                label: function(context) {
+                                    let label = context.label || '';
+                                    if (label) {
+                                        label += ': ';
+                                    }
+                                    if (context.parsed !== null) {
+                                        label += new Intl.NumberFormat('ko-KR', { style: 'currency', currency: 'KRW' }).format(context.parsed);
+                                    }
+                                    return label;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+
+            document.querySelector('.day-card[data-day="1"]').click();
+        });
+    </script>
+</body>
+</html>
